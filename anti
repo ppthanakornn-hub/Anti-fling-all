@@ -1,0 +1,179 @@
+-- Ultra Instinct Red Zone Script (Mobile UI + Anti-Fling Supported)
+
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+local RootPart = Character:WaitForChild("HumanoidRootPart")
+
+-- Reload variables on respawn
+LocalPlayer.CharacterAdded:Connect(function(newChar)
+	Character = newChar
+	Humanoid = Character:WaitForChild("Humanoid")
+	RootPart = Character:WaitForChild("HumanoidRootPart")
+end)
+
+local isUltraInstinct = false
+local zoneRadius = 12
+local cooldown = false
+
+-- Function: Create Neon Red Zone
+local function createRedZone()
+	if Character:FindFirstChild("RedZoneRing") then return end
+	
+	local selectionRing = Instance.new("Part")
+	selectionRing.Name = "RedZoneRing"
+	selectionRing.Shape = Enum.PartType.Cylinder
+	selectionRing.Size = Vector3.new(0.2, zoneRadius * 2, zoneRadius * 2)
+	selectionRing.Color = Color3.fromRGB(255, 0, 0)
+	selectionRing.Material = Enum.Material.Neon
+	selectionRing.Transparency = 0.4
+	selectionRing.CanCollide = false
+	selectionRing.Anchored = false
+	
+	selectionRing.CFrame = RootPart.CFrame * CFrame.Angles(0, 0, math.rad(90))
+	
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = RootPart
+	weld.Part1 = selectionRing
+	weld.Parent = selectionRing
+	
+	selectionRing.Parent = Character
+end
+
+-- Function: Remove Red Zone
+local function removeRedZone()
+	local ring = Character:FindFirstChild("RedZoneRing")
+	if ring then
+		ring:Destroy()
+	end
+end
+
+-- Function: Anti-Fling Dodge
+local function dodge()
+	if cooldown then return end
+	cooldown = true
+	
+	-- Reset physics velocity (Anti-Fling)
+	RootPart.AssemblyLinearVelocity = Vector3.zero
+	RootPart.AssemblyAngularVelocity = Vector3.zero
+	
+	-- Random Dodge Direction
+	local dodgeDirections = {
+		RootPart.CFrame.RightVector * 15,
+		RootPart.CFrame.RightVector * -15,
+		RootPart.CFrame.LookVector * -15
+	}
+	local randomDirection = dodgeDirections[math.random(1, #dodgeDirections)]
+	
+	-- Transparency Effect
+	for _, part in pairs(Character:GetChildren()) do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+			part.Transparency = 0.8
+		end
+	end
+	
+	RootPart.CFrame = RootPart.CFrame + randomDirection
+	task.wait(0.1)
+	
+	for _, part in pairs(Character:GetChildren()) do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Name ~= "RedZoneRing" then
+			part.Transparency = 0
+		end
+	end
+	
+	task.wait(0.2)
+	cooldown = false
+end
+
+-- Main Heartbeat Loop
+RunService.Heartbeat:Connect(function()
+	if not isUltraInstinct or cooldown then return end
+	
+	-- Safeguard velocity
+	if RootPart.AssemblyLinearVelocity.Magnitude > 100 then
+		RootPart.AssemblyLinearVelocity = Vector3.zero
+		RootPart.AssemblyAngularVelocity = Vector3.zero
+	end
+	
+	-- Detection Loop
+	for _, otherPlayer in pairs(Players:GetPlayers()) do
+		if otherPlayer ~= LocalPlayer and otherPlayer.Character and otherPlayer.Character:FindFirstChild("HumanoidRootPart") then
+			local enemyRoot = otherPlayer.Character.HumanoidRootPart
+			local distance = (RootPart.Position - enemyRoot.Position).Magnitude
+			
+			if distance <= zoneRadius then
+				dodge()
+				break
+			end
+		end
+	end
+end)
+
+-- Toggle Function
+local function toggleUI(button)
+	isUltraInstinct = not isUltraInstinct
+	
+	if isUltraInstinct then
+		createRedZone()
+		if button then
+			button.Text = "UI: ON"
+			button.BackgroundColor3 = Color3.fromRGB(0, 200, 100) -- สีเขียวเมื่อเปิด
+		end
+	else
+		removeRedZone()
+		if button then
+			button.Text = "UI: OFF"
+			button.BackgroundColor3 = Color3.fromRGB(200, 50, 50) -- สีแดงเมื่อปิด
+		end
+	end
+end
+
+----------------------------------------------------
+-- 📱 MOBILE GUI BUTTON CREATION
+----------------------------------------------------
+
+-- Prevent duplicate UI
+if CoreGui:FindFirstChild("UIMobileGui") then
+	CoreGui.UIMobileGui:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "UIMobileGui"
+ScreenGui.Parent = CoreGui
+ScreenGui.ResetOnSpawn = false
+
+local ToggleButton = Instance.new("TextButton")
+ToggleButton.Name = "UIToggleButton"
+ToggleButton.Parent = ScreenGui
+ToggleButton.Size = UDim2.new(0, 90, 0, 45)
+ToggleButton.Position = UDim2.new(0.85, -50, 0.2, 0) -- ตำแหน่งมุมขวาบน
+ToggleButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+ToggleButton.Text = "UI: OFF"
+ToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleButton.TextSize = 16
+ToggleButton.Font = Enum.Font.SourceSansBold
+ToggleButton.Active = true
+ToggleButton.Draggable = true -- เปิดให้ลากปุ่มย้ายตำแหน่งได้บนมือถือ
+
+-- Rounded Corner UI
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 12)
+UICorner.Parent = ToggleButton
+
+-- Button Click / Touch Event
+ToggleButton.MouseButton1Click:Connect(function()
+	toggleUI(ToggleButton)
+end)
+
+-- Keyboard Input for PC Support ('E')
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if input.KeyCode == Enum.KeyCode.E then
+		toggleUI(ToggleButton)
+	end
+end)
