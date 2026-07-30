@@ -1,0 +1,2 @@
+# Anti-fling-all
+Teleport
